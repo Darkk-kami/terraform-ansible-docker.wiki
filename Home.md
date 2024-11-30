@@ -92,3 +92,7 @@ This architecture is scalable and can accommodate more advanced configurations, 
 * Prometheus: Collects metrics from the application.
 * Grafana: Visualizes those metrics in the form of dashboards.
 * Loki & Promtail: Handle logging to gather and aggregate logs from the application for monitoring and debugging purposes.
+
+
+
+The [Terraforn](https://github.com/Darkk-kami/terraform-ansible-docker/wiki/2.-Terraform) dection provides a more concise and detailed provison of the infrastructure
