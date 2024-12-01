@@ -97,4 +97,4 @@ This architecture is scalable and can accommodate more advanced configurations, 
 
 ***
 
-The [Terraforn](https://github.com/Darkk-kami/terraform-ansible-docker/wiki/2.-Terraform) section provides a more concise and detailed provison of the infrastructure
+The [Terraforn](https://github.com/Darkk-kami/terraform-ansible-docker/wiki/2.-Terraform) and [Ansible](https://github.com/Darkk-kami/terraform-ansible-docker/wiki/3.-Ansible)section provides a more concise and detailed provison of the infrastructure
