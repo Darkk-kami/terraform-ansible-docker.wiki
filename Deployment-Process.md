@@ -118,6 +118,8 @@ module "network" {
 * `dns_hostnames = true:` Enables DNS hostnames for instances
 * `public_subnets_no = 3:` Specifies the number of public subnets to be created.
 * `desired_azs = 100:` Specifies the desired number of availability zones for high availability.
+
+
   **n.b**: if you noticed the desired az is set at `100`. Cloud regions have a limited number of AZs available, and sometimes the requested AZs exceed the available ones. To handle this, our Terraform configuration dynamically adjusts to the available AZs in the region and ensures subnets are created without exceeding the available resources.
   ```
   locals {
@@ -137,12 +139,12 @@ module "network" {
 
   * `effective_azs:` This local variable ensures that the number of AZs used does not exceed the actual available AZs in the region. It compares the requested desired_azs (the number of AZs specified by the user) with the actual number of AZs available (length(data.aws_availability_zones.available_azs.names)). The result is the minimum of these two values, ensuring that we do not try to use more AZs than are available.
 
-  * * az_list: Once the effective number of AZs is determined, this variable slices the list of available AZs to match the effective_azs. For example, if only 3 AZs are available but 5 are requested, it will only use the 3 available AZs.
+  * `az_list:` Once the effective number of AZs is determined, this variable slices the list of available AZs to match the effective_azs. For example, if only 3 AZs are available but 5 are requested, it will only use the 3 available AZs.
 
   Subnet Creation:
-  * * aws_subnet resource: For each public subnet, the count argument is used to create the required number of subnets. The cidr_block is dynamically calculated using the cidrsubnet function to allocate a unique subnet IP range for each subnet.
+    * aws_subnet resource: For each public subnet, the count argument is used to create the required number of subnets. The cidr_block is dynamically calculated using the cidrsubnet function to allocate a unique subnet IP range for each subnet.
 
-  * * availability_zone: The key part of this logic is the round-robin distribution of subnets across the available AZs. The AZ is chosen using the modulo operator (%), which ensures that subnets are distributed evenly across the available AZs. If the number of subnets exceeds the number of AZs, it wraps around and reassigns AZs starting from the first one.
+    * availability_zone: The key part of this logic is the round-robin distribution of subnets across the available AZs. The AZ is chosen using the modulo operator (%), which ensures that subnets are distributed evenly across the available AZs. If the number of subnets exceeds the number of AZs, it wraps around and reassigns AZs starting from the first one.
 
 
 
