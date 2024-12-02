@@ -100,7 +100,7 @@ This same approach is applied across various templates (such as Docker Compose, 
 
 # Terraform Modules
 This [directory](https://github.com/Darkk-kami/terraform-ansible-docker/tree/main/modules) contains the Terraform modules required to provision the necessary infrastructure for your deployment. When you run `terraform apply` in the working directory at `./dev/` , the following modules will be executed, each with specific inputs and configurations.
-### Network
+## Network
 ```
 module "network" {
   source = "../modules/network"
@@ -152,7 +152,7 @@ module "network" {
 * `inbound_ports = [80, 443]:` Allows HTTP (80) and HTTPS (443) inbound traffic.
 
 
-### SSH Key
+## SSH Key
 ```
 module "sshkey" {
   source = "../modules/sshkey"
@@ -166,7 +166,7 @@ This module generates an SSH key pair dynamically and uses it to create an EC2 k
 This approach ensures that SSH keys are dynamically generated, adding security by regularly rotating keys.
 
 
-### Compute
+## Compute
 ```
 module "compute" {
   source = "../modules/compute"
@@ -193,35 +193,102 @@ This module provisions EC2 instances and uses the dynamically generated SSH key 
 * `tls_key`:
   * `copy_ssh_key`: The SSH key is copied to the Ansible controller instance, where it is stored as /home/ubuntu/.ssh/ansible.pem and the appropriate permissions are set. This allows the controller to connect securely to the other instances over the private network.
     ```
-# Copy SSH key to Ansible controller and set permissions
-resource "null_resource" "copy_ssh_key" {
-  provisioner "file" {
-    content     = var.tls_key
-    destination = "/home/ubuntu/.ssh/ansible.pem"
+    # Copy SSH key to Ansible controller and set permissions
+    resource "null_resource" "copy_ssh_key" {
+      provisioner "file" {
+        content     = var.tls_key
+        destination = "/home/ubuntu/.ssh/ansible.pem"
 
-    connection {
-      type        = "ssh"
-      host        = aws_instance.ansible_controller.public_ip
-      user        = "ubuntu"
-      private_key = var.tls_key
+        connection {
+          type        = "ssh"
+          host        = aws_instance.ansible_controller.public_ip
+          user        = "ubuntu"
+          private_key = var.tls_key
+        }
+      }
+
+      provisioner "remote-exec" {
+        inline = [
+          "chmod 400 /home/ubuntu/.ssh/ansible.pem"
+        ]
+
+        connection {
+          type        = "ssh"
+          host        = aws_instance.ansible_controller.public_ip
+          user        = "ubuntu"
+          private_key = var.tls_key
+        }
+      }
+
+      depends_on = [ aws_instance.ansible_controller ]
     }
-  }
-
-  provisioner "remote-exec" {
-    inline = [
-      "chmod 400 /home/ubuntu/.ssh/ansible.pem"
-    ]
-
-    connection {
-      type        = "ssh"
-      host        = aws_instance.ansible_controller.public_ip
-      user        = "ubuntu"
-      private_key = var.tls_key
-    }
-  }
-
-  depends_on = [ aws_instance.ansible_controller ]
-}
     ```
   This approach ensures a dynamic and secure method for connecting instances, leveraging the generated SSH key for seamless access management.
 
+## Route 53
+```
+module "route53" {
+  source = "../modules/route53"
+  domain = var.domain
+  app_instance = module.compute.app_instance
+}
+```
+* `domain:` The domain name for which DNS settings will be configured.
+* `app_instance:` The EC2 instance created in the compute module are associated with DNS records here. This ensures that the instances are accessible via the domain name.
+* This module creates two DNS records for the specified domain:
+  * A Record: Maps the domain (e.g., example.com) to the public IP of the first application instance.
+  * Wildcard Record: Maps all subdomains (e.g., *.example.com) to the same public IP.
+* This module also creates the required role and policy which is attached to the ec2 instance as explained earlier
+
+## Template
+```
+module "templates" {
+  source = "../modules/template"
+  domain = var.domain
+}
+```
+As explained in the [ansible](https://github.com/Darkk-kami/terraform-ansible-docker/wiki/3.-Ansible) section, this module is responsible for populating various configuration files based on the provided domain. It takes the domain variable and generates the necessary templates for services like Nginx, Grafana, and others. The module ensures that the configurations are customized for the specific domain before being used in the deployment.
+
+## Ansible
+The Ansible module is responsible for provisioning and configuring the Ansible controller. It does the following:
+* Render Inventory Template: The ansible_inventory template is rendered with the private IPs of the instances, which are passed as variables.
+* Write Inventory File: The rendered inventory file is saved to the Ansible directory, which allows Ansible to target the instances for configuration.
+* Copy Ansible Configurations: Copies the Ansible configuration files to the Ansible controller, ensuring that it has all the necessary files to manage the infrastructure.
+* Copy Application Dependencies: Copies any application-specific dependencies or configuration files to the Ansible controller, enabling it to manage the application environment.
+
+## Trigger Playbook
+The trigger_playbook module is responsible for triggering the Ansible playbook execution after the infrastructure has been provisioned
+* Source Configuration: The module references the playbook directory, where the Ansible playbook is located.
+* Inputs:
+    * `domain` and `email` are passed to the playbook to ensure the domain and email-related configurations are included.
+* `tls_key` is passed to authenticate the Ansible controller using the dynamically generated SSH key.
+* `ansible_controller` is the target instance to run the playbook on.
+
+
+* Dependencies: It depends on the completion of the ansible and route53 modules, ensuring the necessary configurations (e.g., Ansible setup, DNS records) are in place before the playbook is executed.
+```
+# Trigger ansible playbook
+resource "null_resource" "ansible_play" {
+  provisioner "remote-exec" {
+    inline = [
+      "sleep 90",
+      ". ~/.bashrc",
+      "which ansible-playbook",
+      "ansible-playbook --version",
+      "ls -la ~/ansible/",
+      "cd ~/ansible/",
+      "export ANSIBLE_HOST_KEY_CHECKING=False",
+      "ansible-playbook -i inventory.ini main.yaml --extra-vars 'domain_name=${var.domain} email=${var.email}'"
+    ]
+```
+* Commands Executed:
+
+  * `sleep 90:` Pauses for 90 seconds to allow the system to stabilize before running the playbook.
+  * `. ~/.bashrc:` Ensures the user's environment is set up correctly.
+  * `which ansible-playbook` and `ansible-playbook --version`: Verifies that Ansible is installed and accessible.
+  * ``ls -la ~/ansible/`: Lists the files in the Ansible directory to confirm it's correctly copied.
+  * `cd ~/ansible/`: Changes the directory to the Ansible folder.
+  * `export ANSIBLE_HOST_KEY_CHECKING=False`: Disables SSH host key checking for Ansible to prevent issues with unknown hosts.
+  * `ansible-playbook -i inventory.ini main.yaml --extra-vars 'domain_name=${var.domain} email=${var.email}'`: Executes the Ansible playbook, passing the domain and email as extra variables.
+
+This module ensures that once the infrastructure is provisioned and configured, the Ansible playbook is automatically triggered to manage or deploy the application.
