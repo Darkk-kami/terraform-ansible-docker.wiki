@@ -265,7 +265,7 @@ The trigger_playbook module is responsible for triggering the Ansible playbook e
 * `ansible_controller` is the target instance to run the playbook on.
 
 
-* Dependencies: It depends on the completion of the ansible and route53 modules, ensuring the necessary configurations (e.g., Ansible setup, DNS records) are in place before the playbook is executed.
+Dependencies: It depends on the completion of the ansible and route53 modules, ensuring the necessary configurations (e.g., Ansible setup, DNS records) are in place before the playbook is executed.
 ```
 # Trigger ansible playbook
 resource "null_resource" "ansible_play" {
