@@ -8,6 +8,8 @@ The cost of this project depends on the AWS services provisioned during the depl
   * Ansible Controller (t2.micro): $8.47/month
   * Route 53 Hosted Zone: $0.50/month
   * S3 Bucket for Terraform State: $0.023/month (for 1 GB)
+
+
   **Total Estimated Monthly Cost:** $48.07 (for 1 node and 1 controller)
 
 * **Provisioning Time:** On average, provisioning the infrastructure (including setting up VPC, instances, Route 53 records, and security configurations) takes about 6 minutes.
