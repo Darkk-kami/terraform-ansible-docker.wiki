@@ -81,12 +81,12 @@ This same approach is applied across various templates (such as Docker Compose, 
 ### Directory Population
 * Nginx Directory: The Nginx configuration files [nginx.conf.tpl](https://github.com/Darkk-kami/terraform-ansible-docker/blob/main/templates/nginx.conf.tpl) are populated here from the corresponding template, ensuring the correct setup of Nginx for your application.
 
-* Ansible Directory: The Ansible playbook directory [inventory file](https://github.com/Darkk-kami/terraform-ansible-docker/blob/main/templates/inventory.tpl) gets populated with the IP addresses of the provisioned instances, along with necessary SSH details. This allows Ansible to communicate with the correct machines when executing playbooks.
-```
-[web]
-${join("\n", [for ip in split(",", private_ips) : "${ip} ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/ansible.pem"])}
-```
-This project is designed to scale based on the number of instances provisioned. The private IPs of the instances are populated in the Ansible inventory file, allowing Ansible to communicate over the **private network.** The security group is configured to only allow SSH access from a specific instance, which acts as a bastion jump host. All other inbound SSH connections are blocked, ensuring that communication happens securely through the jump host. This setup prevents direct SSH access to other instances, adding an additional layer of security.
+* Ansible Directory: The Ansible playbook directory [inventory.ini](https://github.com/Darkk-kami/terraform-ansible-docker/blob/main/templates/inventory.tpl) file gets populated with the IP addresses of the provisioned instances, along with necessary SSH details. This allows Ansible to communicate with the correct machines when executing playbooks.
+  ```
+  [web]
+  ${join("\n", [for ip in split(",", private_ips) : "${ip} ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/ansible.pem"])}
+  ```
+  This project is designed to scale based on the number of instances provisioned. The private IPs of the instances are populated in the Ansible inventory file, allowing Ansible to communicate over the **private network.** The security group is configured to only allow SSH access from a specific instance, which acts as a bastion jump host. All other inbound SSH connections are blocked, ensuring that communication happens securely through the jump host. This setup prevents direct SSH access to other instances, adding an additional layer of security.
 
 * Dependencies Directory:
 
