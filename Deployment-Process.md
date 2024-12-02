@@ -100,7 +100,7 @@ This same approach is applied across various templates (such as Docker Compose, 
 
 # Terraform Modules
 This [directory](https://github.com/Darkk-kami/terraform-ansible-docker/tree/main/modules) contains the Terraform modules required to provision the necessary infrastructure for your deployment. When you run `terraform apply` in the working directory at `./dev/` , the following modules will be executed, each with specific inputs and configurations.
-## Network
+### Network
 ```
 module "network" {
   source = "../modules/network"
@@ -150,3 +150,78 @@ module "network" {
 
 * `map_public_ip = true:` Ensures public IP addresses are assigned to instances in public subnets.
 * `inbound_ports = [80, 443]:` Allows HTTP (80) and HTTPS (443) inbound traffic.
+
+
+### SSH Key
+```
+module "sshkey" {
+  source = "../modules/sshkey"
+}
+```
+This module generates an SSH key pair dynamically and uses it to create an EC2 key pair for secure access.
+
+* `tls_private_key:` Generates a new RSA private key.
+* `aws_key_pair:` Uses the generated public key to create an EC2 key pair.
+* `local_file:` Stores the private key in the dev directory as a .pem file for SSH access to the Ansible controller.
+This approach ensures that SSH keys are dynamically generated, adding security by regularly rotating keys.
+
+
+### Compute
+```
+module "compute" {
+  source = "../modules/compute"
+  distro_version = "22.04"
+  security_group_id = module.network.security_group_id
+  subnet_id = module.network.subnet_ids
+  ansible_controller-sg = module.network.ansible_sg_id
+  instance_profile = module.route53.ec2_instance_profile
+  instance_type = "t2.medium"
+  private_key = module.sshkey.private_key
+  tls_key = module.sshkey.tls_key
+
+}
+```
+This module provisions EC2 instances and uses the dynamically generated SSH key to enable secure communication.
+* `distro_version`: Specifies the desired distribution version for the EC2 instance (e.g., Ubuntu 22.04).
+* `security_group_id`: Associates the EC2 instance with the security group defined in the `network module` to control inbound and outbound traffic.
+* `subnet_id`: Specifies the subnet ID from the `network module`, determining where the instance will be deployed.
+* `ansible_controller-sg`: Specifies the security group ID for the Ansible controller, enabling SSH access from the controller to other instances.
+* `instance_profile`: This uses an iam role created in the route53 module, allowing the instance to assume the role for certbot to interact with route53
+* `instance_type`: Defines the EC2 instance type for the worker node (e.g., t2.medium).
+  **note:** the ansible controller is hardcoded at a t2.micro
+* `private_key`: It provisions the EC2 instances (including the Ansible controller) using the previously provisioned SSH key
+* `tls_key`:
+  * `copy_ssh_key`: The SSH key is copied to the Ansible controller instance, where it is stored as /home/ubuntu/.ssh/ansible.pem and the appropriate permissions are set. This allows the controller to connect securely to the other instances over the private network.
+    ```
+# Copy SSH key to Ansible controller and set permissions
+resource "null_resource" "copy_ssh_key" {
+  provisioner "file" {
+    content     = var.tls_key
+    destination = "/home/ubuntu/.ssh/ansible.pem"
+
+    connection {
+      type        = "ssh"
+      host        = aws_instance.ansible_controller.public_ip
+      user        = "ubuntu"
+      private_key = var.tls_key
+    }
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "chmod 400 /home/ubuntu/.ssh/ansible.pem"
+    ]
+
+    connection {
+      type        = "ssh"
+      host        = aws_instance.ansible_controller.public_ip
+      user        = "ubuntu"
+      private_key = var.tls_key
+    }
+  }
+
+  depends_on = [ aws_instance.ansible_controller ]
+}
+    ```
+  This approach ensures a dynamic and secure method for connecting instances, leveraging the generated SSH key for seamless access management.
+
