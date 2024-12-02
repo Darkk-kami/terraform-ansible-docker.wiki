@@ -28,6 +28,8 @@ Below is the heirarichal order Terraform uses for access.
 6. Default credential chain.
 
 The IAM user must have the following permissions:
+
+
 Compute (EC2):
 * `ec2:DescribeInstances`
 * `ec2:CreateInstances`
