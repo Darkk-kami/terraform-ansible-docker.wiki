@@ -12,7 +12,7 @@ The cost of this project depends on the AWS services provisioned during the depl
 
   **Total Estimated Monthly Cost:** $48.07 (for 1 node and 1 controller)
 
-* **Provisioning Time:** On average, provisioning the infrastructure (including setting up VPC, instances, Route 53 records, and security configurations) takes about 6 minutes.
+* **Provisioning Time:** On average, provisioning the infrastructure (including setting up VPC, instances, Route 53 records, and security configurations) takes about 8 minutes.
 * **Destruction Time:** Destroying the infrastructure generally takes about 3 minutes, depending on the number of resources and the AWS region.
 
 ## Places for Improvement
